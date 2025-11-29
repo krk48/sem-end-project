@@ -1,54 +1,68 @@
-import { NavLink, useNavigate, useLocation } from "react-router-dom";
-import { clearCurrentUser, getCurrentUser } from "../utils/storage";
+import { NavLink, useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
+import { useLocation } from "react-router-dom";
 
-export default function Navbar() {
-  const navigate = useNavigate();
+export default function Navbar({ user, onLogout }) {
   const location = useLocation();
-  const hideNav = ["/login","/register","/admin-login"].includes(location.pathname);
-  if(hideNav) return null;
+  const navigate = useNavigate();
 
-  const user = getCurrentUser();
+  const hide = ["/login", "/register", "/admin-login"].includes(location.pathname);
+  if (hide) return null;
 
   const links = [
-    { to:"/dashboard",label:"Dashboard" },
-    { to:"/add-meal",label:"Add Meal" },
-    { to:"/history",label:"Meal History" },
-    { to:"/recommend",label:"Recommendations" },
+    { to: "/dashboard", label: "🏠 Dashboard" },
+    { to: "/add-meal", label: "➕ Add Meal" },
+    { to: "/history", label: "📄 History" },
+    { to: "/recommend", label: "💡 Recommend" },
   ];
 
-  return(
-    <header className="border-b border-slate-800 bg-slate-950/90 backdrop-blur sticky top-0 z-30">
-      <div className="max-w-6xl mx-auto flex justify-between items-center py-3 px-4">
+  return (
+    <motion.nav
+      initial={{ y: -30, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ duration: 0.6, ease: "easeOut" }}
+      className="backdrop-blur-xl bg-slate-900/70 border-b border-slate-800 sticky top-0 z-50"
+    >
+      <div className="max-w-6xl mx-auto flex items-center justify-between p-4">
+        
+        {/* Logo */}
+        <motion.h1
+          onClick={() => navigate("/dashboard")}
+          whileHover={{ scale: 1.06 }}
+          className="font-bold text-lg bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent cursor-pointer"
+        >
+          NutriBalance Kids
+        </motion.h1>
 
-        <button onClick={()=>navigate("/dashboard")} className="flex items-center gap-2">
-          <div className="h-8 w-8 bg-gradient-to-tr from-emerald-400 to-cyan-400 rounded-lg flex items-center justify-center font-bold text-slate-950">
-            N
-          </div>
-          <span className="text-slate-100 font-semibold">NutriBalance Kids</span>
-        </button>
-
-        <nav className="hidden md:flex gap-2">
-          {links.map(l=>(
-            <NavLink key={l.to} to={l.to} className={({isActive}) =>
-              `px-3 py-1.5 rounded-full text-sm transition ${
-                isActive ? "bg-slate-900 text-primary" : "text-slate-300 hover:bg-slate-800"
-              }`
-            }>
-              {l.label}
+        {/* Nav Links */}
+        <div className="flex gap-2">
+          {links.map(link => (
+            <NavLink
+              key={link.to}
+              to={link.to}
+              className={({ isActive }) =>
+                `px-3 py-1.5 rounded-xl text-sm duration-300
+                ${isActive ? "bg-emerald-500 text-slate-950 font-bold shadow-lg shadow-emerald-500/30" :
+                "text-slate-300 hover:text-emerald-400 hover:bg-slate-800"}`
+              }
+            >
+              {link.label}
             </NavLink>
           ))}
-        </nav>
+        </div>
 
+        {/* Logout */}
         {user && (
-          <button
-            onClick={()=>{ clearCurrentUser(); navigate("/login"); }}
-            className="text-xs text-red-300 border border-red-400/40 px-3 py-1 rounded-lg hover:bg-red-500/10"
+          <motion.button
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            onClick={onLogout}
+            className="px-3 py-1 bg-red-500/20 text-red-300 rounded-lg border border-red-500/40 hover:bg-red-500 hover:text-white hover:border-red-500 transition"
           >
             Logout
-          </button>
+          </motion.button>
         )}
-
       </div>
-    </header>
+    </motion.nav>
   );
 }

@@ -1,179 +1,170 @@
 import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import { getMeals } from "../utils/storage";
 
-// Recommended Daily Allowance
-const RDA = {
-  calories: 2000,
-  protein: 50,
-  carbs: 275,
-  fats: 60,
-};
+/* RDA VALUES */
+const RDA = { calories: 2000, protein: 50, carbs: 275, fats: 60 };
 
 export default function Recommend() {
-  const [totals, setTotals] = useState({ calories:0, protein:0, carbs:0, fats:0 });
+  const [totals, setTotals] = useState({ calories: 0, protein: 0, carbs: 0, fats: 0 });
   const [generatedMeal, setGeneratedMeal] = useState([]);
 
   useEffect(() => {
     const meals = getMeals() || [];
 
-    const sum = {
-      calories: meals.reduce((a,b)=>a+b.calories,0),
-      protein : meals.reduce((a,b)=>a+b.protein ,0),
-      carbs   : meals.reduce((a,b)=>a+b.carbs   ,0),
-      fats    : meals.reduce((a,b)=>a+b.fats    ,0),
-    };
-
-    setTotals(sum);
+    setTotals({
+      calories: meals.reduce((a, b) => a + b.calories, 0),
+      protein: meals.reduce((a, b) => a + b.protein, 0),
+      carbs: meals.reduce((a, b) => a + b.carbs, 0),
+      fats: meals.reduce((a, b) => a + b.fats, 0),
+    });
   }, []);
 
-
-  /* ───── AI MEAL GENERATOR ───── */
+  /* ---------- MEAL GENERATOR ---------- */
   const generateMealPlan = () => {
-    const { calories, protein, carbs, fats } = totals;
-    let meal = [];
+    const m = [];
+    if (totals.protein < RDA.protein * 0.8) m.push("🥚 1 Boiled Egg, 🧀 50g Paneer, 🥛 Milk");
+    if (totals.carbs < RDA.carbs * 0.8)   m.push("🍚 Rice, 🥞 Idli x2, 🍞 Chapati x1");
+    if (totals.fats < RDA.fats * 0.7)     m.push("🥜 Peanuts, 🧈 1 tsp Ghee, 🥥 Coconut");
+    if (totals.calories < RDA.calories*0.75) m.push("🍌 Banana, 🥛 Milk, 🥜 Dry Fruits Mix");
+    if (m.length === 0) m.push("✨ Your nutrition balance is perfect today!");
 
-    if (protein < RDA.protein*0.8) meal.push("🥚 1 Boiled Egg", "🥛 1 Glass Milk", "🧀 50g Paneer");
-    if (carbs < RDA.carbs*0.8)   meal.push("🍚 1 Cup Rice", "🥞 2 Idli", "🍞 1 Chapati");
-    if (fats < RDA.fats*0.7)     meal.push("🥜 20g Peanuts", "🥥 Coconut Slice", "🧈 1 tsp Ghee");
-    if (calories < RDA.calories*0.75) meal.push("🍌 Banana", "🥛 Milk", "🥜 Nuts Mix");
-
-    if(meal.length === 0) meal.push("✨ Your nutrition is balanced today. No meal required!");
-
-    setGeneratedMeal(meal);
+    setGeneratedMeal(m);
   };
 
+  /* ---------- BAR CARD COMPONENT ---------- */
+  const MacroCard = ({ label, keyName, delay }) => {
+    const consumed = totals[keyName];
+    const req = RDA[keyName];
+    const percent = Math.round((consumed / req) * 100);
+    const left = Math.max(0, 100 - percent);
 
-  /* ───── NUTRIENT BAR COMPONENT ───── */
-  const barCard = (label,key) => {
-    const consumed  = totals[key];
-    const required  = RDA[key];
-    const percent   = Math.round((consumed/required)*100);
-    const remaining = Math.max(0,100-percent);
-
-    let barColor = "bg-red-500"; 
-    if(percent >= 60) barColor = "bg-yellow-400";
-    if(percent >= 90) barColor = "bg-emerald-400";
+    const color = percent > 90 ? "from-emerald-400 to-lime-300"
+                 : percent > 60 ? "from-yellow-400 to-amber-300"
+                 : "from-red-500 to-pink-400";
 
     return (
-      <div className="rounded-2xl border border-slate-800 bg-slate-950 p-4 space-y-2">
+      <motion.div 
+        initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay }}
+        className="card-glass p-5"
+      >
+        <p className="text-[11px] text-slate-300 flex justify-between">
+          {label} <span>{percent}% consumed • {left}% left</span>
+        </p>
 
-        <div className="flex justify-between text-xs text-slate-300">
-          <span>{label}</span>
-          <span>{percent}% consumed — {remaining}% left</span>
+        {/* Animated Progress Bar */}
+        <div className="mt-2 h-2 w-full bg-slate-800 rounded-full overflow-hidden">
+          <motion.div 
+            initial={{ width: 0 }} animate={{ width: `${percent}%` }} 
+            transition={{ duration: 0.7 }} 
+            className={`h-full bg-gradient-to-r ${color} rounded-full shadow-xl`} 
+          />
         </div>
 
-        <div className="h-2 w-full bg-slate-800 rounded overflow-hidden">
-          <div style={{width:`${Math.min(percent,100)}%`}} className={`h-full ${barColor} transition-all duration-300`} />
-        </div>
-
+        {/* Condition Based Alerts */}
         {percent < 60 && (
-          <p className="text-[11px] bg-red-500/10 border border-red-400/30 text-red-300 p-2 rounded">
-            🔴 Very Low — improve intake.
-            <br />
-            {key==="protein" && "Milk, Eggs, Paneer, Sprouts"}
-            {key==="calories"&& "Banana, Rice, Nuts, Ghee"}
-            {key==="carbs"   && "Idli, Rice, Chapati, Oats"}
-            {key==="fats"    && "Nuts, Peanut Butter, Milk"}
-          </p>
+          <Alert color="red" text={
+            keyName === "protein" ? "Add Eggs, Paneer, Milk…" :
+            keyName === "carbs" ? "Increase Rice, Idli, Oats…" :
+            keyName === "fats" ? "Nuts, Peanut Butter recommended…" :
+            "Increase high-energy foods…"
+          }/>
         )}
 
-        {percent >= 60 && percent < 90 && (
-          <p className="text-[11px] bg-yellow-500/10 border border-yellow-400/30 text-yellow-300 p-2 rounded">
-            🟡 Moderate — Can be improved.
-          </p>
-        )}
-
-        {percent >= 90 && (
-          <p className="text-[11px] bg-emerald-500/10 border border-emerald-400/30 text-emerald-300 p-2 rounded">
-            🟢 Excellent balance maintained.
-          </p>
-        )}
-
-      </div>
+        {percent >= 60 && percent < 90 && <Alert color="yellow" text="Moderate level — can improve." />}
+        {percent >= 90 && <Alert color="emerald" text="Excellent balance maintained!" />}
+      </motion.div>
     );
   };
 
+  const Alert = ({ color, text }) => (
+    <div className={`mt-2 p-2 text-[10px] rounded-xl bg-${color}-500/10 border border-${color}-400/40 text-${color}-300`}>
+      {text}
+    </div>
+  );
+
+  /* ---------- UI RENDER ---------- */
 
   return (
-    <div className="min-h-[85vh] space-y-6 py-8 flex flex-col">
-
-      <h1 className="text-3xl font-bold bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
+    <motion.div
+      initial={{ opacity: 0, y: 15 }} 
+      animate={{ opacity: 1, y: 0 }} 
+      transition={{ duration: 0.6 }}
+      className="space-y-8"
+    >
+      <motion.h1 
+        initial={{ opacity: 0, y: -10 }} 
+        animate={{ opacity: 1, y: 0 }} 
+        transition={{ duration: 0.6 }}
+        className="text-3xl font-extrabold bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent"
+      >
         Smart Nutrition Recommendation System
-      </h1>
+      </motion.h1>
 
 
-      {/* INTERACTIVE AI SUMMARY */}
-      <div className="p-5 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-3">
-
-        <h2 className="text-sm font-bold text-slate-100">AI Nutrition Assessment:</h2>
-
+      {/* AI RECOMMENDATION SUMMARY */}
+      <motion.div
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}
+        className="card-glass p-6 space-y-2"
+      >
+        <h2 className="text-sm font-semibold text-slate-100">AI Nutrition Analysis</h2>
         {(() => {
           const list = [];
-          const {calories,protein,carbs,fats} = totals;
+          const { calories, protein, carbs, fats } = totals;
 
-          if(calories<RDA.calories*0.6) list.push("🔴 Very low calories — add rice, banana, nuts.");
-          else if(calories<RDA.calories*0.9) list.push("🟡 Calories slightly low — increase portion.");
-          else if(calories<=RDA.calories*1.1) list.push("🟢 Energy intake is balanced.");
-          else list.push("🟠 High calories — reduce fried food.");
+          if (calories < 1200) list.push("🔴 Calories extremely low → Increase bananas, rice, nuts.");
+          else if (calories < 1800) list.push("🟡 Calories slightly low — improve portions.");
+          else list.push("🟢 Healthy calorie intake.");
 
-          if(protein<RDA.protein*0.6) list.push("🔴 Low protein — essential for muscle growth. Add milk/egg.");
-          else if(protein<RDA.protein*0.9) list.push("🟡 Slight protein drop — curd or paneer helps.");
-          else if(protein<=RDA.protein*1.2) list.push("🟢 Protein balanced.");
-          else list.push("🟠 Too much protein — balance with carbs.");
+          if (protein < 30) list.push("🔴 Protein too low — add eggs/milk for growth.");
+          else if (protein < 45) list.push("🟡 Slight protein drop — improve with paneer.");
+          else list.push("🟢 Protein balanced.");
 
-          if(carbs<RDA.carbs*0.6) list.push("🔴 Carbs very low — weakness possible. Add idli/rice.");
-          else if(carbs<RDA.carbs*0.9) list.push("🟡 Carbs slightly less — 1 more serving recommended.");
-          else if(carbs<=RDA.carbs*1.2) list.push("🟢 Carbs balanced.");
-          else list.push("🟠 Carbs high — reduce bread & sugar.");
+          if (carbs < 200) list.push("🟡 Low carbs — may reduce energy.");
+          else list.push("🟢 Carbohydrates stable.");
 
-          if(fats<RDA.fats*0.5) list.push("🔴 Good fats low — nuts & ghee required.");
-          else if(fats<RDA.fats*0.9) list.push("🟡 Moderate fats — little more required.");
-          else if(fats<=RDA.fats*1.2) list.push("🟢 Healthy fat intake balanced.");
-          else list.push("🟠 High fat — avoid fried food.");
+          if (fats < 35) list.push("🟡 Fats low — nuts or peanut butter recommended.");
+          else list.push("🟢 Fat intake healthy.");
 
-          return list.map((item,i)=>(
-            <p key={i} className="text-xs text-slate-300 bg-slate-950/60 p-2 rounded border border-slate-800">
-              {item}
-            </p>
+          return list.map((msg, i) => (
+            <motion.p key={i} initial={{ opacity:0 }} animate={{ opacity:1 }} transition={{ delay:0.4 + i*0.1 }}
+              className="text-xs text-slate-300 bg-slate-900/50 p-2 border border-slate-800 rounded-lg"
+            >{msg}</motion.p>
           ));
         })()}
+      </motion.div>
 
+
+      {/* ANIMATED MACRO CHART CARDS */}
+      <div className="grid md:grid-cols-4 gap-4">
+        <MacroCard label="Calories" keyName="calories" delay={0.25}/>
+        <MacroCard label="Protein" keyName="protein" delay={0.33}/>
+        <MacroCard label="Carbs" keyName="carbs" delay={0.41}/>
+        <MacroCard label="Fats" keyName="fats" delay={0.47}/>
       </div>
 
 
-      {/* MACRO BAR DISPLAY */}
-      <div className="grid md:grid-cols-4 gap-4 flex-1">
-        {barCard("Calories","calories")}
-        {barCard("Protein","protein")}
-        {barCard("Carbs","carbs")}
-        {barCard("Fats","fats")}
-      </div>
-
-
-      {/* ====== GENERATE MEAL BUTTON ====== */}
-      <button
+      {/* MEAL GENERATOR CTA BUTTON */}
+      <motion.button
+        whileHover={{ scale:1.08 }} whileTap={{ scale:0.92 }}
         onClick={generateMealPlan}
-        className="mt-6 mx-auto block bg-gradient-to-r from-emerald-400 to-cyan-400 
-                text-slate-950 font-bold px-5 py-2 rounded-xl shadow-soft 
-                hover:scale-105 transition active:scale-95"
+        className="mx-auto mt-6 block bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-900 
+                   font-bold px-6 py-3 rounded-xl shadow-lg shadow-cyan-400/30"
       >
         ⚡ Generate Personalized Meal Plan
-      </button>
+      </motion.button>
 
 
-      {/* GENERATED MEAL RESULTS */}
+      {/* OUTPUT BOX */}
       {generatedMeal.length > 0 && (
-        <div className="mt-4 p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-2">
-          <h2 className="text-sm font-bold text-emerald-300">🍽 Personalized Meal Plan</h2>
-
-          {generatedMeal.map((item,i)=>(
-            <p key={i} className="text-xs text-slate-300 bg-slate-800/60 p-2 rounded">
-              {item}
-            </p>
+        <motion.div initial={{ opacity:0, y:15 }} animate={{ opacity:1, y:0 }} className="card-glass p-6 space-y-2">
+          <h2 className="text-sm font-semibold text-emerald-300">🍽 Suggested Meals</h2>
+          {generatedMeal.map((m,i)=>(
+            <p key={i} className="text-xs text-slate-200 bg-slate-800/60 p-2 rounded-xl">{m}</p>
           ))}
-        </div>
+        </motion.div>
       )}
 
-    </div>
+    </motion.div>
   );
 }

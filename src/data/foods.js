@@ -64,4 +64,4 @@ const FOOD_DATA = [
 ];
 
 // Export
-export default FOOD_DATA;
+export const FoodDatabase = FOOD_DATA;
